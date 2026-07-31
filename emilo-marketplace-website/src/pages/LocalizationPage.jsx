@@ -2,18 +2,50 @@ import { useState } from "react";
 import { DashboardLayout } from "../components/dashboard/DashboardLayout";
 import { ExternalLink, Globe, Save } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { marketplaceSettingsApi } from "../api/marketplaceSettingsApi";
 
 export const LocalizationPage = () => {
   const [isSaving, setIsSaving] = useState(false);
+  const [fullSettings, setFullSettings] = useState(null);
   const [locale, setLocale] = useState("en-US");
   const [firstDay, setFirstDay] = useState("Sunday");
-  const [currency, setCurrency] = useState("INR");
+  const [currency, setCurrency] = useState("USD");
 
-  const handleSave = () => {
+  useEffect(() => {
+    const fetchSettings = async () => {
+      try {
+        const response = await marketplaceSettingsApi.getSettings();
+        if (response.status === 'success' && response.data?.settings) {
+          const settings = response.data.settings;
+          setFullSettings(settings);
+          if (settings.localization?.language) setLocale(settings.localization.language);
+          if (settings.localization?.currency) setCurrency(settings.localization.currency);
+        }
+      } catch (err) {
+        console.error('Failed to fetch localization settings', err);
+      }
+    };
+    fetchSettings();
+  }, []);
+
+  const handleSave = async () => {
     setIsSaving(true);
-    setTimeout(() => {
+    try {
+      const updatePayload = {
+        ...(fullSettings || {}),
+        localization: {
+          ...(fullSettings?.localization || {}),
+          language: locale,
+          currency: currency
+        }
+      };
+      await marketplaceSettingsApi.updateSettings(updatePayload);
+    } catch (err) {
+      console.error('Failed to save localization settings', err);
+    } finally {
       setIsSaving(false);
-    }, 1000);
+    }
   };
 
   return (

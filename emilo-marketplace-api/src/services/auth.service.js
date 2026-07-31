@@ -1,4 +1,5 @@
 import User from '../models/User.js';
+import MarketplaceSettings from '../models/MarketplaceSettings.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
@@ -24,6 +25,15 @@ export const registerUser = async (userData) => {
     email,
     company,
     password: hashedPassword,
+  });
+
+  // Create default marketplace settings for the new vendor
+  await MarketplaceSettings.create({
+    vendorId: newUser._id,
+    marketplace: {
+      name: company || '',
+      logo: ''
+    }
   });
 
   newUser.password = undefined;

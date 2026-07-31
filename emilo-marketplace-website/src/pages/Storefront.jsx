@@ -19,16 +19,34 @@ export const Storefront = () => {
   });
 
   useEffect(() => {
-    // Simulate fetching store configuration from the backend using storeSlug
-    const saved = localStorage.getItem('marketplaceConfig');
-    if (saved) {
-      setStoreData(JSON.parse(saved));
-    } else {
-      const dbCompany = localStorage.getItem('companyName');
-      if (dbCompany) {
-        setStoreData(prev => ({ ...prev, name: dbCompany }));
+    // Attempt to fetch store configuration from backend
+    const fetchSettings = async () => {
+      try {
+        const { marketplaceSettingsApi } = await import('../api/marketplaceSettingsApi');
+        const response = await marketplaceSettingsApi.getSettings();
+        if (response.status === 'success' && response.data?.settings?.marketplace) {
+          const { name, logo } = response.data.settings.marketplace;
+          setStoreData(prev => ({
+            ...prev,
+            name: name || prev.name,
+            logo: logo || prev.logo
+          }));
+        }
+      } catch (err) {
+        console.error('Failed to fetch marketplace config', err);
+        // Fallback for public viewing if not logged in (mock)
+        const saved = localStorage.getItem('marketplaceConfig');
+        if (saved) {
+          setStoreData(JSON.parse(saved));
+        } else {
+          const dbCompany = localStorage.getItem('companyName');
+          if (dbCompany) {
+            setStoreData(prev => ({ ...prev, name: dbCompany }));
+          }
+        }
       }
-    }
+    };
+    fetchSettings();
   }, [storeSlug]);
 
   return (

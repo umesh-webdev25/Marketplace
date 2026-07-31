@@ -3,12 +3,26 @@ import { DashboardLayout } from '../components/dashboard/DashboardLayout';
 import { ExternalLink, Lock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+import { marketplaceSettingsApi } from '../api/marketplaceSettingsApi';
+
 export const DomainPage = () => {
   const [storeSlug, setStoreSlug] = useState('giftinglab');
 
   useEffect(() => {
-    const company = localStorage.getItem('companyName') || localStorage.getItem('userName') || 'giftinglab';
-    setStoreSlug(company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, ''));
+    const fetchSettings = async () => {
+      try {
+        const response = await marketplaceSettingsApi.getSettings();
+        if (response.status === 'success' && response.data?.settings) {
+          const company = response.data.settings.marketplace?.name || localStorage.getItem('companyName') || 'giftinglab';
+          setStoreSlug(company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, ''));
+        }
+      } catch (err) {
+        console.error('Failed to fetch domain settings', err);
+        const company = localStorage.getItem('companyName') || 'giftinglab';
+        setStoreSlug(company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, ''));
+      }
+    };
+    fetchSettings();
   }, []);
 
   const testUrl = `https://${storeSlug}-rw52fj.mysharetribe-test.com`;

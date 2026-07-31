@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { DashboardLayout } from '../components/dashboard/DashboardLayout';
 import { ExternalLink, Save, Store, Users, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { marketplaceSettingsApi } from '../api/marketplaceSettingsApi';
 
 const ToggleRow = ({ id, label, description, linkText, checked, onChange }) => (
   <div className="flex items-start gap-4">
@@ -37,6 +39,7 @@ const ToggleRow = ({ id, label, description, linkText, checked, onChange }) => (
 
 export const AccessControlPage = () => {
   const [isSaving, setIsSaving] = useState(false);
+  const [fullSettings, setFullSettings] = useState(null);
   const [settings, setSettings] = useState({
     privateMarketplace: false,
     disableFiles: false,
@@ -47,15 +50,41 @@ export const AccessControlPage = () => {
     approveListings: false,
   });
 
+  useEffect(() => {
+    const fetchSettings = async () => {
+      try {
+        const response = await marketplaceSettingsApi.getSettings();
+        if (response.status === 'success' && response.data?.settings) {
+          const fetchedSettings = response.data.settings;
+          setFullSettings(fetchedSettings);
+          if (fetchedSettings.control) {
+            setSettings(prev => ({ ...prev, ...fetchedSettings.control }));
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch access control settings', err);
+      }
+    };
+    fetchSettings();
+  }, []);
+
   const handleToggle = (id, newValue) => {
     setSettings(prev => ({ ...prev, [id]: newValue }));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setIsSaving(true);
-    setTimeout(() => {
+    try {
+      const updatePayload = {
+        ...(fullSettings || {}),
+        control: settings
+      };
+      await marketplaceSettingsApi.updateSettings(updatePayload);
+    } catch (err) {
+      console.error('Failed to save access control settings', err);
+    } finally {
       setIsSaving(false);
-    }, 1000);
+    }
   };
 
   return (

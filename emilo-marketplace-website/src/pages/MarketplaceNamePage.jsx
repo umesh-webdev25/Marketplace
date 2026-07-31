@@ -2,9 +2,11 @@ import { useState, useEffect } from 'react';
 import { DashboardLayout } from '../components/dashboard/DashboardLayout';
 import { Type, Upload, Save, Fingerprint } from 'lucide-react';
 import { authApi } from '../api/authApi';
+import { marketplaceSettingsApi } from '../api/marketplaceSettingsApi';
 
 export const MarketplaceNamePage = () => {
   const [isSaving, setIsSaving] = useState(false);
+  const [fullSettings, setFullSettings] = useState(null);
   const [storeData, setStoreData] = useState({
     name: '',
     logo: null,
@@ -14,29 +16,24 @@ export const MarketplaceNamePage = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const data = await authApi.getMe();
-        let userId = '';
-        if (data && data.status === 'success' && data.data && data.data.user) {
-          userId = data.data.user._id || 'MKT-001';
+        const authData = await authApi.getMe();
+        let userId = 'MKT-001';
+        if (authData?.status === 'success' && authData.data?.user) {
+          userId = authData.data.user._id;
         }
 
-        const saved = localStorage.getItem('marketplaceConfig');
-        if (saved) {
-          const parsed = JSON.parse(saved);
+        const settingsResponse = await marketplaceSettingsApi.getSettings();
+        if (settingsResponse.status === 'success' && settingsResponse.data?.settings) {
+          const settings = settingsResponse.data.settings;
+          setFullSettings(settings);
           setStoreData({
-            name: parsed.name || localStorage.getItem('companyName') || '',
-            logo: parsed.logo || null,
-            id: userId
-          });
-        } else {
-          setStoreData({
-            name: localStorage.getItem('companyName') || '',
-            logo: null,
+            name: settings.marketplace?.name || localStorage.getItem('companyName') || '',
+            logo: settings.marketplace?.logo || null,
             id: userId
           });
         }
       } catch (err) {
-        console.error('Failed to fetch user data', err);
+        console.error('Failed to fetch marketplace data', err);
       }
     };
     fetchData();
@@ -55,24 +52,28 @@ export const MarketplaceNamePage = () => {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setIsSaving(true);
     
-    // Update local storage
-    const saved = localStorage.getItem('marketplaceConfig');
-    let config = saved ? JSON.parse(saved) : {};
-    config.name = storeData.name;
-    config.logo = storeData.logo;
-    localStorage.setItem('marketplaceConfig', JSON.stringify(config));
-    
-    // Also update company name in local storage if they changed it here
-    if (storeData.name) {
-      localStorage.setItem('companyName', storeData.name);
-    }
+    try {
+      if (storeData.name) {
+        localStorage.setItem('companyName', storeData.name);
+      }
 
-    setTimeout(() => {
+      const updatePayload = {
+        ...(fullSettings || {}),
+        marketplace: {
+          name: storeData.name,
+          logo: storeData.logo
+        }
+      };
+
+      await marketplaceSettingsApi.updateSettings(updatePayload);
+    } catch (err) {
+      console.error('Failed to save settings', err);
+    } finally {
       setIsSaving(false);
-    }, 1000);
+    }
   };
 
   return (

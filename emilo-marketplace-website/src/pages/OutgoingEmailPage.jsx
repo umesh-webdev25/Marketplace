@@ -2,14 +2,29 @@ import { useState, useEffect } from 'react';
 import { DashboardLayout } from '../components/dashboard/DashboardLayout';
 import { Mail, Edit2 } from 'lucide-react';
 
+import { marketplaceSettingsApi } from '../api/marketplaceSettingsApi';
+
 export const OutgoingEmailPage = () => {
   const [storeSlug, setStoreSlug] = useState('giftinglab');
   const [storeName, setStoreName] = useState('GiftingLab');
 
   useEffect(() => {
-    const company = localStorage.getItem('companyName') || localStorage.getItem('userName') || 'GiftingLab';
-    setStoreName(company);
-    setStoreSlug(company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, ''));
+    const fetchSettings = async () => {
+      try {
+        const response = await marketplaceSettingsApi.getSettings();
+        if (response.status === 'success' && response.data?.settings) {
+          const company = response.data.settings.marketplace?.name || localStorage.getItem('companyName') || 'GiftingLab';
+          setStoreName(company);
+          setStoreSlug(company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, ''));
+        }
+      } catch (err) {
+        console.error('Failed to fetch email settings', err);
+        const company = localStorage.getItem('companyName') || 'GiftingLab';
+        setStoreName(company);
+        setStoreSlug(company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, ''));
+      }
+    };
+    fetchSettings();
   }, []);
 
   const senderEmail = `noreply+${storeSlug}-test@mysharetribe-test.com`;
